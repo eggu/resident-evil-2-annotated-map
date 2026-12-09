@@ -48,7 +48,8 @@ The mod picks a display mode once, when the first map opens.
 2. Close the game. Download `RE2-Annotated-Map-<version>.zip` from [Releases](https://github.com/eggu/resident-evil-2-annotated-map/releases/latest) and extract it. `Source code` is not the install package.
 3. Copy the ZIP contents (`dsound.dll`, `scripts/`) into the game folder, preserving the directory structure.
    - GOG: the folder containing `Resident Evil 2.exe`.
-   - Steam: in Steam, right-click the game > Manage > Browse local files, then open the folder of the language you play (`english`, `japanese`, `french`, `german`, `italian` or `spanish`).
+   - Unmodified Steam release: in Steam, right-click the game > Manage > Browse local files, then open the folder of the language you play (`english`, `japanese`, `french`, `german`, `italian` or `spanish`).
+   - Steam + Classic REbirth: copy into the folder containing `bio2.exe` (SourceNext 1.1.0). The Steam Enhancement Pack uses `rebirth`; the RE:Enhance 4.x installer uses `RE_ENHANCE`. For example, the resulting paths are `rebirth/dsound.dll` and `rebirth/scripts/RE2.AnnotatedMap.asi`. Launch `bio2.exe` from that folder.
    [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) v9.7.4 (MIT) is included as `dsound.dll`.
    - If Ultimate ASI Loader is already installed as `dsound.dll` (e.g. by a translation patch), you can skip `dsound.dll`.
    - If you have a different `dsound.dll` (e.g. DSOAL), do not overwrite it: copy the included one as `winmm.dll`.
@@ -120,7 +121,7 @@ All settings are in the `[MapOverlay]` section.
 
 ## Known limitations
 
-- Supported executables: GOG `Resident Evil 2.exe` and the Steam release. Other executables are left unpatched and only logged. HD mode requires Classic REbirth.
+- Supported executables: GOG `Resident Evil 2.exe`, the unmodified Steam release, and SourceNext 1.1.0 `bio2.exe` for Classic REbirth (including Steam conversions). Other executables are left unpatched and only logged. HD mode requires Classic REbirth.
 - Marker data comes from the GOG release. The Steam release, except Japanese, scripts a few rooms differently (for example, one extra sewer item), so a marker in those rooms can differ from the game.
 - Enlarged names keep their positions, so they can overlap on crowded maps.
 - With `LockSide=1` (default) the marker sits right beside the door, on the side you can enter from. Doors leading to another floor keep the marker on the door. If key-item markers cover every spot beside a door, the lock marker can be hidden under them.

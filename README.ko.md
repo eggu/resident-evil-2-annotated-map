@@ -48,7 +48,8 @@ INI의 `DisplayMode=SD` 또는 `HD`로 방식을 고정할 수 있습니다(설�
 2. 게임을 종료합니다. [Releases](https://github.com/eggu/resident-evil-2-annotated-map/releases/latest)에서 `RE2-Annotated-Map-<버전>.zip`을 받아 압축을 풉니다. `Source code`는 설치 파일이 아닙니다.
 3. ZIP의 내용(`dsound.dll`, `scripts/`)을 게임 폴더에 폴더 구조 그대로 복사합니다.
    - GOG판: `Resident Evil 2.exe`가 있는 폴더.
-   - Steam판: Steam에서 게임을 우클릭 > 관리 > 로컬 파일 보기로 연 뒤, 플레이하는 언어 폴더(`english`, `japanese`, `french`, `german`, `italian`, `spanish`)에 복사합니다.
+   - Steam 기본판: Steam에서 게임을 우클릭 > 관리 > 로컬 파일 보기로 연 뒤, 플레이하는 언어 폴더(`english`, `japanese`, `french`, `german`, `italian`, `spanish`)에 복사합니다.
+   - Steam + Classic REbirth: `bio2.exe`(SourceNext 1.1.0)가 있는 폴더에 복사합니다. Steam Enhancement Pack 구성은 `rebirth`, RE:Enhance 4.x 설치 프로그램 구성은 `RE_ENHANCE` 폴더입니다. 예를 들어 `rebirth/dsound.dll`, `rebirth/scripts/RE2.AnnotatedMap.asi`가 되도록 넣고, 해당 폴더의 `bio2.exe`로 실행합니다.
    ASI 로더인 [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) v9.7.4(MIT)가 `dsound.dll`로 포함되어 있습니다.
    - 한글 패치 등으로 Ultimate ASI Loader가 이미 `dsound.dll`로 설치되어 있으면 `dsound.dll`은 건너뛰어도 됩니다.
    - ASI 로더가 아닌 다른 `dsound.dll`(예: DSOAL)이 있으면 덮어쓰지 말고, 포함된 `dsound.dll`을 `winmm.dll` 이름으로 복사하세요.
@@ -120,7 +121,7 @@ INI의 `DisplayMode=SD` 또는 `HD`로 방식을 고정할 수 있습니다(설�
 
 ## 알려진 한계
 
-- 지원 실행 파일은 GOG판 `Resident Evil 2.exe`와 Steam판입니다. 다른 실행 파일에서는 패치하지 않고 로그만 남깁니다. HD 모드에는 Classic REbirth가 필요합니다.
+- 지원 실행 파일은 GOG판 `Resident Evil 2.exe`, Steam 기본판, Classic REbirth용 SourceNext 1.1.0 `bio2.exe`(Steam 변환 구성 포함)입니다. 다른 실행 파일에서는 패치하지 않고 로그만 남깁니다. HD 모드에는 Classic REbirth가 필요합니다.
 - 마커 자료는 GOG판 기준입니다. 일본어를 제외한 Steam판은 몇몇 방의 스크립트가 달라(예: 하수도 아이템 하나 추가) 그 방의 마커가 게임과 다를 수 있습니다.
 - 확대한 이름은 기존 위치를 유지하므로 좁은 지도에서 겹칠 수 있습니다.
 - `LockSide=1`(기본)이면 마커를 문 바로 옆, 들어갈 수 있는 쪽에 둡니다. 다른 층으로 이어지는 문은 문 위에 그대로 둡니다. 문 옆 자리를 핵심 아이템 마커가 모두 차지하면 잠금 마커가 그 아래에 가려질 수 있습니다.

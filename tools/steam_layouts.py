@@ -127,7 +127,7 @@ def device_offset(img, create):
 
 
 def checks(img, table):
-    """Raw bytes the runtime compares before patching: hook sites and function entries."""
+    """Native instruction/ABI templates; runtime checks control-flow destinations separately."""
     out = [(table[k], img[table[k] - 0x400000:table[k] - 0x400000 + n]) for k, n in SITES.items()]
     out += [(table[k], img[table[k] - 0x400000:table[k] - 0x400000 + 16]) for k in sorted(FUNCS)]
     return out

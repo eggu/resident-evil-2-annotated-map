@@ -213,7 +213,8 @@ static void update_toggle(unsigned mode,int down){
  if(pressed)save_settings();
 }
 
-static void (__cdecl *map_draw)(void);
+typedef void (__cdecl *MapDraw)(void);
+static MapDraw map_draw,status_draw[3];
 static int (__cdecl *flat_rect)(void*,int,int);
 static int (__cdecl *check_bit)(void*,unsigned);
 static unsigned sd_textures[SD_PAGES];
@@ -666,9 +667,10 @@ int __cdecl fill_draw(unsigned char *s,unsigned slot,unsigned prio,unsigned mode
 void fill_stub(void) __asm__("re2_fill_stub");
 __asm__(".text\n.globl re2_fill_stub\nre2_fill_stub:\n movl %ebx, re2_fill_entry\n jmp re2_fill_draw\n");
 static int (__cdecl *sprite_draw)(void*,unsigned,unsigned,unsigned);
+static int (__cdecl *fill_original)(void*,unsigned,unsigned,unsigned);
 static unsigned tinted;
 int __cdecl fill_draw(unsigned char *s,unsigned slot,unsigned prio,unsigned mode){
- int r=sprite_draw(s,slot,prio,mode);
+ int r=fill_original(s,slot,prio,mode);
  if(!overlay_enabled)return r;
  const unsigned char *e=(const unsigned char*)fill_entry;
  if(!r||!e||slot!=0x20||prio!=10||s[7]!=2||(*(unsigned short*)(s+0xe)&1))return r;
@@ -1085,7 +1087,7 @@ __declspec(dllexport) unsigned __cdecl KeyMapTestUploadPage(unsigned i){
 __declspec(dllexport) int __cdecl KeyMapTestSdMode(int m){if(m>=0)sd_mode=m;return sd_mode;}
 __declspec(dllexport) int __cdecl KeyMapTestSdDecide(int mode,const char *cfg){display_mode=mode;sd_mode=-1;lstrcpyA(config_path,cfg);return sd_decide();}
 __declspec(dllexport) void __cdecl KeyMapTestTexture(unsigned id){test_texture=1;texture=id;}
-__declspec(dllexport) void __cdecl KeyMapTestInit(unsigned char *g){sd_mode=0;game=g;map_draw=(void*)addr(0x4fa990);flat_rect=(void*)addr(0x441170);check_bit=(void*)addr(0x503170);sprite_draw=(void*)addr(0x440280);for(unsigned i=0;i<6;i++)floor_on[i]=((unsigned char*)addr(FLOOR_SITE))[i];}
+__declspec(dllexport) void __cdecl KeyMapTestInit(unsigned char *g){sd_mode=0;game=g;map_draw=(void*)addr(0x4fa990);flat_rect=(void*)addr(0x441170);check_bit=(void*)addr(0x503170);sprite_draw=(void*)addr(0x440280);fill_original=sprite_draw;for(unsigned i=0;i<3;i++)status_draw[i]=map_draw;for(unsigned i=0;i<6;i++)floor_on[i]=((unsigned char*)addr(FLOOR_SITE))[i];}
 __declspec(dllexport) uintptr_t __cdecl KeyMapTestFillHook(void){return (uintptr_t)fill_stub;}
 __declspec(dllexport) void __cdecl KeyMapTestDraw(void){draw_names(*(unsigned char*)addr(0x691f62));}
 __declspec(dllexport) void __cdecl KeyMapTestToggle(unsigned mode,int down){update_toggle(mode,down);}
@@ -1130,7 +1132,7 @@ static void ensure_native_ui(void){
   log_line("rebuilt native map UI floor=%u mode=%u titleTex=%u compassTex=%u\n",*(unsigned char*)addr(0x691f7a),*(unsigned char*)addr(0x691f62),*(unsigned*)(addr(0x67c7d8)+30*12),*(unsigned*)(addr(0x67c7d8)+31*12));
  }
 }
-static int draw_all_room_outlines(void){
+static int draw_all_room_outlines(MapDraw draw){
  unsigned floor=*(unsigned char*)addr(0x691f7a),pl=player_of(*(uint32_t*)addr(0x989ed0))&1;
  const unsigned char *f=(const unsigned char*)addr(pl?0x53eb98:0x53eaf8)+floor*8;
  unsigned char *rooms=(unsigned char*)*(uint32_t*)f;unsigned count=f[4],bit=f[5];
@@ -1140,7 +1142,7 @@ static int draw_all_room_outlines(void){
  if(!VirtualProtect(rooms,bytes,PAGE_READWRITE,&old_protect))return 0;
  *maps|=map_mask;
  for(unsigned i=0;i<count;i++){mask[i][0]=rooms[i*16+14];mask[i][1]=rooms[i*16+15];rooms[i*16+14]=rooms[i*16+15]=0;}
- map_draw();
+ draw();
  for(unsigned i=0;i<count;i++){rooms[i*16+14]=mask[i][0];rooms[i*16+15]=mask[i][1];}
  DWORD unused;VirtualProtect(rooms,bytes,old_protect,&unused);*maps=old_map;return 1;
 }
@@ -1185,11 +1187,11 @@ static void zoom_packets(uintptr_t start){
   }else{zoom_axis(p,0,view_x,318);zoom_axis(p,1,view_y,238);}
  }
 }
-static void draw_map(unsigned mode){
+static void draw_map(unsigned mode,MapDraw draw){
  sd_decide();
  update_toggle(mode,map_keys_down());ensure_native_ui();
  uintptr_t start=*(uintptr_t*)addr(0x524e1c);
- if(scope!=3||!draw_all_room_outlines())map_draw();
+ if(scope!=3||!draw_all_room_outlines(draw))draw();
  zoom_packets(start);
  draw_names(mode);
 }
@@ -1198,7 +1200,7 @@ static void draw_map(unsigned mode){
 static void floor_keys(int enabled){
  unsigned char *site=(unsigned char*)addr(FLOOR_SITE),off[6]={0xe9,0,0,0,0,0x90};DWORD old,unused;
  if(!floor_on[0])return; // hooks not installed
- *(uint32_t*)(off+1)=*(uint32_t*)(floor_on+2)+1;
+ *(uint32_t*)(off+1)=floor_on[0]==0xe9?*(uint32_t*)(floor_on+1):*(uint32_t*)(floor_on+2)+1;
  if(!VirtualProtect(site,6,PAGE_EXECUTE_READWRITE,&old)){log_line("floor key permissions failed\n");return;}
  for(unsigned i=0;i<6;i++)site[i]=enabled?floor_on[i]:off[i];
  VirtualProtect(site,6,old,&unused);FlushInstructionCache(GetCurrentProcess(),site,6);
@@ -1230,9 +1232,9 @@ static void zoom_reopen_check(void){
  last=now;
 }
 // The status-screen selection handler 0x4fa240 draws at phase3; the ordinary map handler draws at phase0.
-static void __cdecl hook_status_selection(void){zoom_reopen_check();zoom_input();draw_map(0);}
-static void __cdecl hook_map(void){draw_map(*(unsigned char*)addr(0x691f62));}
-static void __cdecl hook_status_entry(void){zoom_set(0);draw_map(0);}
+static void __cdecl hook_status_selection(void){zoom_reopen_check();zoom_input();draw_map(0,status_draw[0]);}
+static void __cdecl hook_map(void){draw_map(*(unsigned char*)addr(0x691f62),status_draw[2]);}
+static void __cdecl hook_status_entry(void){zoom_set(0);draw_map(0,status_draw[1]);}
 __declspec(dllexport) void __cdecl KeyMapTestStatusDraw(void){draw_names(0);}
 __declspec(dllexport) void __cdecl KeyMapTestEnsureUI(void){ensure_native_ui();}
 // Status-map area/floor selection. Native Up/Down (0x4fb4df) needs bank0 bit0, skips floors 0/1 and only walks the
@@ -1321,7 +1323,7 @@ static void __cdecl hook_status_map(void){
  else if(nav_press(*(uint32_t*)addr(0x9885fc)))return; // the floor's map is reloaded first; native skips this frame's draw too
  hook_map();if(!zoom_on)nav_arrows_draw();
 }
-__declspec(dllexport) void __cdecl KeyMapTestDrawMap(void){draw_map(0);}
+__declspec(dllexport) void __cdecl KeyMapTestDrawMap(void){draw_map(0,map_draw);}
 __declspec(dllexport) void __cdecl KeyMapTestZoomInput(void){zoom_input();}
 __declspec(dllexport) void __cdecl KeyMapTestZoomView(int x,int y){view_x=x;view_y=y;}
 __declspec(dllexport) int __cdecl KeyMapTestZoomState(void){return zoom_on;}
@@ -1331,15 +1333,53 @@ __declspec(dllexport) unsigned __cdecl KeyMapTestNav(unsigned pad){return map_na
 __declspec(dllexport) unsigned __cdecl KeyMapTestNavPress(unsigned pad){return nav_press(pad);}
 __declspec(dllexport) void __cdecl KeyMapTestNavArrows(void){nav_arrows_draw();}
 __declspec(dllexport) uintptr_t __cdecl KeyMapTestNavPixels(void){nav_build();return (uintptr_t)nav_pixels;}
+static int memory_span(uintptr_t site,const void *owner,unsigned length,int executable){
+ MEMORY_BASIC_INFORMATION page;
+ unsigned access=PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY;
+ if(!executable)access|=PAGE_READONLY|PAGE_READWRITE|PAGE_WRITECOPY;
+ return VirtualQuery((void*)site,&page,sizeof(page))==sizeof(page) &&
+    (owner?page.AllocationBase==owner:(page.AllocationBase==game||page.Type==MEM_IMAGE)) && page.State==MEM_COMMIT &&
+    !(page.Protect&(PAGE_GUARD|PAGE_NOACCESS)) && (page.Protect&access) &&
+    length<=(uintptr_t)page.BaseAddress+page.RegionSize-site;
+}
+static uintptr_t relative_target(uintptr_t site){
+ unsigned char *p=(void*)site;
+ return p[0]==0x0f?site+6+*(int32_t*)(p+2):site+5+*(int32_t*)(p+1);
+}
+// Follow common x86 thunks, but reject loops, unreadable pointers and non-image destinations.
+static uintptr_t follow_jumps(uintptr_t site){
+ for(unsigned n=0;n<8;n++){
+  if(!memory_span(site,NULL,6,1))return 0;
+  unsigned char *p=(void*)site;
+  if(p[0]==0xe9)site=relative_target(site);
+  else if(p[0]==0xeb)site+=2+*(int8_t*)(p+1);
+  else if(p[0]==0xff&&p[1]==0x25){
+   uintptr_t slot=*(uint32_t*)(p+2);
+   if(!memory_span(slot,NULL,4,0))return 0;
+   site=*(uintptr_t*)slot;
+  }else return site;
+ }
+ return 0;
+}
 static int code_matches(unsigned va,const char *signature,unsigned length){
  uintptr_t site=raw(va);
- MEMORY_BASIC_INFORMATION page;
- if(VirtualQuery((void*)site,&page,sizeof(page))!=sizeof(page) ||
-    page.AllocationBase!=game || page.State!=MEM_COMMIT ||
-    (page.Protect&(PAGE_GUARD|PAGE_NOACCESS)) ||
-    !(page.Protect&(PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY)) ||
-    length>(uintptr_t)page.BaseAddress+page.RegionSize-site)return 0;
- return equal((const void*)site,signature,length);
+ if(!memory_span(site,game,length,1))return 0;
+ const unsigned char *p=(void*)site,*expected=(const void*)signature;
+ if(length==5&&expected[0]==0xe8)
+  return p[0]==0xe8&&follow_jumps(relative_target(site));
+ if(length==6&&expected[0]==0x0f&&(expected[1]&0xf0)==0x80)
+  return ((p[0]==0x0f&&(p[1]&0xf0)==0x80)||(p[0]==0xe9&&p[5]==0x90))&&
+         follow_jumps(relative_target(site));
+ // Preserve the fill call's arguments and stack cleanup, without fixing its destination.
+ if(length>=12&&expected[7]==0xe8)
+  return equal(p,expected,7)&&p[7]==0xe8&&equal(p+12,expected+12,length-12)&&
+         follow_jumps(relative_target(site+7));
+ if(equal(p,expected,length))return 1;
+ uintptr_t target=follow_jumps(site);
+ if(!target||target==site)return 0;
+ // Same-image relocations retain the native ABI/data checks; other modules own their hooks.
+ return !memory_span(target,game,1,1)||
+        (memory_span(target,game,length,1)&&equal((const void*)target,expected,length));
 }
 static int layout_matches(const Layout *l){
  unsigned i=0;
@@ -1354,7 +1394,7 @@ static const Layout *match_layout(void){
 static int install_map_hooks(const Layout *found){
  layout=found;
  const unsigned sites[]={0x4fa552,0x4fb60b,0x4fb7e7,0x4faf3f,0x4fb4e6};
- const uintptr_t hooks[]={(uintptr_t)hook_status_selection,(uintptr_t)hook_status_entry,(uintptr_t)hook_status_map,(uintptr_t)fill_stub,addr(0x4fb5aa)};
+ const uintptr_t hooks[]={(uintptr_t)hook_status_selection,(uintptr_t)hook_status_entry,(uintptr_t)hook_status_map,(uintptr_t)fill_stub,relative_target(addr(0x4fb4e6))};
  DWORD old[5],unused;
  unsigned acquired=0;
  for(;acquired<5;acquired++)
@@ -1364,6 +1404,11 @@ static int install_map_hooks(const Layout *found){
  if(ready){
   map_draw=(void*)addr(0x4fa990);flat_rect=(void*)addr(0x441170);check_bit=(void*)addr(0x503170);sprite_draw=(void*)addr(0x440280);
   for(unsigned i=0;i<6;i++)floor_on[i]=((unsigned char*)addr(FLOOR_SITE))[i];
+  for(unsigned i=0;i<4;i++){
+   uintptr_t original=relative_target(addr(sites[i]));
+   if(original==hooks[i])continue; // a repeated install must not chain back into itself
+   if(i<3)status_draw[i]=(MapDraw)original;else fill_original=(void*)original;
+  }
   for(unsigned i=0;i<5;i++){
    unsigned char *site=(unsigned char*)addr(sites[i]);
    if(i==4){site[0]=0xe9;site[5]=0x90;}
@@ -1383,6 +1428,7 @@ static int install_map_hooks(const Layout *found){
 static int try_install(void){const Layout *found=match_layout();return found&&install_map_hooks(found);}
 __declspec(dllexport) int __cdecl KeyMapTestLayoutMatches(unsigned n){return layout_matches(layouts+n);}
 __declspec(dllexport) int __cdecl KeyMapTestInstall(void){return try_install()?(int)(layout-layouts):-1;}
+__declspec(dllexport) uintptr_t __cdecl KeyMapTestOriginalCall(unsigned n){return n<3?(uintptr_t)status_draw[n]:n==3?(uintptr_t)fill_original:0;}
 // Steam EXEs are packed: their code appears only after the unpacker runs, which is after this DLL attaches.
 static DWORD WINAPI install_later(LPVOID unused){
  (void)unused;
